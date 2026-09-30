@@ -1,11 +1,18 @@
 package com.example.auth.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import java.time.Instant;
+import java.util.UUID;
+
+import com.example.auth.entity.RefreshToken;
+import com.example.auth.repository.RefreshTokenRepository;
 import org.springframework.stereotype.Service;
 
 import com.example.auth.entity.User;
 import com.example.auth.repository.UserRepository;
 import com.example.auth.util.JwtUtil;
+
+import com.example.auth.dto.AuthResponse;
 
 import java.util.List;
 
@@ -14,6 +21,9 @@ public class AuthService {
 
     @Autowired
     private UserRepository userRepository;
+    
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
 
     @Autowired
     private JwtUtil jwtUtil;
@@ -29,7 +39,7 @@ public class AuthService {
     }
 
     // Login User and Generate JWT
-    public String login(String username, String password) {
+    public AuthResponse login(String username, String password) {
 
         User user = userRepository.findByUsername(username);
 
@@ -41,9 +51,18 @@ public class AuthService {
             throw new RuntimeException("Invalid password");
         }
 
-        return jwtUtil.generateToken(
+        String accessToken = jwtUtil.generateToken(
                 user.getUsername(),
                 user.getRole()
+        );
+
+        RefreshToken refreshToken = createRefreshToken(
+                user.getUsername()
+        );
+
+        return new AuthResponse(
+                accessToken,
+                refreshToken.getToken()
         );
     }
     
@@ -115,5 +134,55 @@ public class AuthService {
         }
 
         userRepository.delete(existingUser);
+    }
+    
+ // Create Refresh Token
+    public RefreshToken createRefreshToken(String username) {
+
+        refreshTokenRepository.deleteByUsername(username);
+
+        RefreshToken refreshToken = new RefreshToken();
+
+        refreshToken.setToken(UUID.randomUUID().toString());
+        refreshToken.setUsername(username);
+        refreshToken.setExpiryDate(
+                Instant.now().plusSeconds(7 * 24 * 60 * 60)
+        );
+
+        return refreshTokenRepository.save(refreshToken);
+    }
+    
+ // Generate new Access Token using Refresh Token
+    public AuthResponse refreshAccessToken(String token) {
+
+        RefreshToken refreshToken = refreshTokenRepository
+                .findByToken(token)
+                .orElseThrow(() ->
+                        new RuntimeException("Invalid refresh token"));
+
+        if (refreshToken.getExpiryDate().isBefore(Instant.now())) {
+
+            refreshTokenRepository.delete(refreshToken);
+
+            throw new RuntimeException("Refresh token expired");
+        }
+
+        User user = userRepository.findByUsername(
+                refreshToken.getUsername()
+        );
+
+        if (user == null) {
+            throw new RuntimeException("User not found");
+        }
+
+        String newAccessToken = jwtUtil.generateToken(
+                user.getUsername(),
+                user.getRole()
+        );
+
+        return new AuthResponse(
+                newAccessToken,
+                refreshToken.getToken()
+        );
     }
 }

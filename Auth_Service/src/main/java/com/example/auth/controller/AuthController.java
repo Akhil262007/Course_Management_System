@@ -1,6 +1,8 @@
 package com.example.auth.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
+
+import com.example.auth.dto.AuthResponse;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.auth.entity.User;
@@ -23,12 +25,19 @@ public class AuthController {
 
     // Login
     @PostMapping("/login")
-    public String login(@RequestBody User user) {
+    public AuthResponse login(@RequestBody User user) {
 
         return authService.login(
                 user.getUsername(),
                 user.getPassword()
         );
+    }
+    
+ // Refresh Access Token
+    @PostMapping("/refresh")
+    public AuthResponse refreshToken(@RequestParam String refreshToken) {
+
+        return authService.refreshAccessToken(refreshToken);
     }
     
  // Get all students
