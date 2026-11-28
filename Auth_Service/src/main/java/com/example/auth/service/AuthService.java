@@ -146,7 +146,7 @@ public class AuthService {
         refreshToken.setToken(UUID.randomUUID().toString());
         refreshToken.setUsername(username);
         refreshToken.setExpiryDate(
-                Instant.now().plusSeconds(7 * 24 * 60 * 60)
+                Instant.now().plusSeconds(1 * 24 * 60 * 60)
         );
 
         return refreshTokenRepository.save(refreshToken);
